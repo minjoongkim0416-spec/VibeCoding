@@ -4,148 +4,34 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vibe Coding</title>
-
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: "Segoe UI", sans-serif;
-        }
+        /* 기본 리셋 및 전체 배경 설정 */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #0f172a; color: white; font-family: sans-serif; text-align: center; }
+        
+        .container { width: 90%; max-width: 1000px; margin: auto; padding: 20px; }
 
-        body {
-            background: #0f172a;
-            color: white;
-            line-height: 1.6;
-        }
+        /* 네비게이션 */
+        nav { display: flex; justify-content: space-between; padding: 20px 0; }
+        .logo { font-size: 1.5rem; font-weight: bold; color: #38bdf8; }
+        .nav-links a { color: #cbd5e1; text-decoration: none; margin-left: 15px; }
 
-        .container {
-            width: 90%;
-            max-width: 1200px;
-            margin: auto;
-        }
+        /* 히어로 섹션 */
+        .hero { padding: 80px 0; }
+        .hero h1 { font-size: 3rem; color: #38bdf8; margin-bottom: 20px; }
+        .hero p { color: #94a3b8; font-size: 1.2rem; margin-bottom: 30px; }
+        .btn { display: inline-block; padding: 12px 24px; background: #38bdf8; color: #0f172a; text-decoration: none; border-radius: 5px; font-weight: bold; }
 
-        nav {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 24px 0;
-        }
+        /* 특징 섹션 (카드 레이아웃) */
+        .features { padding: 60px 0; }
+        .section-title { margin-bottom: 40px; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+        .card { background: #1e293b; padding: 20px; border-radius: 10px; text-align: left; }
+        .card h3 { margin-bottom: 10px; color: #38bdf8; }
+        .card p { color: #94a3b8; }
 
-        .logo {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #38bdf8;
-        }
-
-        .nav-links a {
-            color: #cbd5e1;
-            text-decoration: none;
-            margin-left: 24px;
-            transition: 0.3s;
-        }
-
-        .nav-links a:hover {
-            color: #38bdf8;
-        }
-
-        .hero {
-            min-height: 80vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-        }
-
-        .hero-content h1 {
-            font-size: 4rem;
-            margin-bottom: 20px;
-            background: linear-gradient(90deg, #38bdf8, #818cf8);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .hero-content p {
-            color: #94a3b8;
-            max-width: 700px;
-            margin: auto;
-            font-size: 1.2rem;
-        }
-
-        .btn {
-            display: inline-block;
-            margin-top: 32px;
-            padding: 14px 30px;
-            background: #38bdf8;
-            color: #0f172a;
-            text-decoration: none;
-            border-radius: 999px;
-            font-weight: 600;
-            transition: 0.3s;
-        }
-
-        .btn:hover {
-            transform: translateY(-2px);
-            background: #7dd3fc;
-        }
-
-        .features {
-            padding: 100px 0;
-        }
-
-        .section-title {
-            text-align: center;
-            margin-bottom: 60px;
-        }
-
-        .section-title h2 {
-            font-size: 2.5rem;
-            margin-bottom: 10px;
-        }
-
-        .section-title p {
-            color: #94a3b8;
-        }
-
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 24px;
-        }
-
-        .card {
-            background: #1e293b;
-            padding: 30px;
-            border-radius: 20px;
-            border: 1px solid #334155;
-            transition: 0.3s;
-        }
-
-        .card:hover {
-            transform: translateY(-5px);
-            border-color: #38bdf8;
-        }
-
-        .card h3 {
-            margin-bottom: 12px;
-        }
-
-        .card p {
-            color: #94a3b8;
-        }
-
-        footer {
-            text-align: center;
-            padding: 40px 0;
-            color: #64748b;
-            border-top: 1px solid #1e293b;
-        }
-
-        @media (max-width: 768px) {
-            .hero-content h1 {
-                font-size: 2.8rem;
-            }
-        }
+        /* 푸터 */
+        footer { padding: 30px 0; color: #64748b; font-size: 0.9rem; }
     </style>
 </head>
 <body>
@@ -159,22 +45,14 @@
                 <a href="#">About</a>
             </div>
         </nav>
-    </div>
 
-    <section class="hero">
-        <div class="hero-content">
+        <section class="hero">
             <h1>Build with Vibes</h1>
-            <p>
-                아이디어를 빠르게 구현하고,
-                AI와 함께 더 효율적으로 개발하는 새로운 방식의 코딩 경험.
-            </p>
+            <p>아이디어를 빠르게 구현하고, AI와 함께 더 효율적으로 개발하는 새로운 방식의 코딩 경험.</p>
             <a href="#" class="btn">Get Started</a>
-        </div>
-    </section>
+        </section>
 
-    <section class="features">
-        <div class="container">
-
+        <section class="features">
             <div class="section-title">
                 <h2>Why Vibe Coding?</h2>
                 <p>더 빠르고, 더 직관적이며, 더 창의적인 개발</p>
@@ -183,32 +61,23 @@
             <div class="cards">
                 <div class="card">
                     <h3>⚡ Fast Development</h3>
-                    <p>
-                        반복 작업을 줄이고 핵심 기능 구현에 집중할 수 있습니다.
-                    </p>
+                    <p>반복 작업을 줄이고 핵심 기능 구현에 집중할 수 있습니다.</p>
                 </div>
-
                 <div class="card">
                     <h3>🤖 AI Assisted</h3>
-                    <p>
-                        AI와 함께 아이디어를 코드로 빠르게 전환합니다.
-                    </p>
+                    <p>AI와 함께 아이디어를 코드로 빠르게 전환합니다.</p>
                 </div>
-
                 <div class="card">
                     <h3>🎨 Modern Experience</h3>
-                    <p>
-                        깔끔하고 직관적인 사용자 경험을 제공합니다.
-                    </p>
+                    <p>깔끔하고 직관적인 사용자 경험을 제공합니다.</p>
                 </div>
             </div>
+        </section>
 
-        </div>
-    </section>
-
-    <footer>
-        © 2026 Vibe Coding. All Rights Reserved.
-    </footer>
+        <footer>
+            © 2026 Vibe Coding. All Rights Reserved.
+        </footer>
+    </div>
 
 </body>
 </html>
