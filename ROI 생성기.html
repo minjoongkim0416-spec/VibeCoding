@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KML ROI Map Picker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Sora:wght@400;500&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --db-bg0: #070d1a;
+  --db-bg1: #0d1829;
+  --db-bg2: #121f36;
+  --db-bg3: #1a2d4a;
+  --db-bg4: #1f3660;
+  --db-acc: #3a7bd5;
+  --db-acc2: #5b9cf6;
+  --db-acc3: #7eb8ff;
+  --db-orange: #e07b3a;
+  --db-orange2: #f0a060;
+  --db-text0: #e8f0ff;
+  --db-text1: #a8c0e8;
+  --db-text2: #6a8abf;
+  --db-border: rgba(58,123,213,0.22);
+  --db-border2: rgba(58,123,213,0.40);
+  --db-success: #2dd4a0;
+}
+
+html, body {
+  background: var(--db-bg0);
+  min-height: 100vh;
+  font-family: 'Sora', sans-serif;
+  color: var(--db-text0);
+}
+
+.wrap {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+.app-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--db-border);
+}
+.header-icon {
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  background: rgba(58,123,213,0.18);
+  border: 1px solid var(--db-border2);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.header-icon svg { width: 18px; height: 18px; color: var(--db-acc3); }
+.header-text h1 { font-size: 18px; font-weight: 500; color: var(--db-text0); margin-bottom: 4px; }
+.header-text p { font-size: 13px; color: var(--db-text2); line-height: 1.5; }
+
+#map-container {
+  width:100%; height:420px;
+  border-radius:12px;
+  border:1px solid var(--db-border2);
+  overflow:hidden; position:relative;
+  margin-bottom:1rem;
+}
+#map { width:100%; height:100%; filter:hue-rotate(185deg) saturate(0.55) brightness(0.45) }
+
+.map-hint {
+  position:absolute; top:12px; left:50%; transform:translateX(-50%);
+  z-index:1000;
+  background:rgba(13,24,41,0.92);
+  border:1px solid var(--db-border2);
+  border-radius:20px; padding:6px 16px;
+  font-size:12px; color:var(--db-acc3);
+  pointer-events:none; white-space:nowrap;
+}
+
+.section {
+  background:var(--db-bg1);
+  border:1px solid var(--db-border);
+  border-radius:12px;
+  padding:1.1rem 1.1rem 1rem;
+  margin-bottom:.85rem;
+}
+
+.sec-title {
+  font-size:11px; font-weight:500;
+  color:var(--db-text2);
+  text-transform:uppercase; letter-spacing:.08em;
+  margin-bottom:.9rem;
+  display:flex; align-items:center; gap:6px;
+}
+.sec-title svg { color:var(--db-acc2) }
+
+.panel { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px }
+.panel.tri { grid-template-columns:1fr 1fr 1fr }
+.panel.one { grid-template-columns:1fr }
+
+.field { display:flex; flex-direction:column; gap:4px }
+
+label { font-size:12px; color:var(--db-text1); font-weight:500; }
+
+.hint-text {
+  font-size:11px; color:var(--db-text2);
+  font-family:'JetBrains Mono',monospace;
+  margin-top:2px; padding-left:2px;
+}
+
+input[type=number], input[type=text] {
+  height:36px; padding:0 10px;
+  border:1px solid var(--db-border);
+  border-radius:8px;
+  font-size:13px;
+  font-family:'JetBrains Mono',monospace;
+  background:var(--db-bg2);
+  color:var(--db-text0);
+  outline:none; width:100%;
+  transition:border-color .15s, background .15s;
+}
+input::placeholder { color:var(--db-text2) }
+input:focus {
+  border-color:var(--db-acc);
+  background:var(--db-bg3);
+  box-shadow:0 0 0 3px rgba(58,123,213,0.15);
+}
+
+.toggle-row {
+  display:flex; align-items:center; gap:10px;
+  margin-bottom:.85rem; padding:10px 12px;
+  background:var(--db-bg2);
+  border-radius:8px; cursor:pointer; user-select:none;
+  border:1px solid var(--db-border);
+  transition:border-color .15s;
+}
+.toggle-row:hover { border-color:var(--db-border2) }
+.tog {
+  width:34px; height:19px; border-radius:10px;
+  background:var(--db-bg4);
+  position:relative; transition:background .2s; flex-shrink:0;
+  border:1px solid var(--db-border2);
+}
+.tog.on { background:var(--db-acc) }
+.tog::after {
+  content:''; position:absolute;
+  width:13px; height:13px; border-radius:50%;
+  background:var(--db-text0); top:2px; left:2px;
+  transition:transform .2s;
+}
+.tog.on::after { transform:translateX(15px) }
+
+.ant-fields { display:none }
+.ant-fields.vis { display:block }
+
+.btn-row { display:flex; gap:8px; margin-top:.9rem; flex-wrap:wrap }
+
+.btn {
+  height:38px; padding:0 16px;
+  border-radius:8px;
+  font-size:13px; font-weight:500;
+  font-family:'Sora',sans-serif; cursor:pointer;
+  border:1px solid var(--db-border2);
+  background:var(--db-bg2);
+  color:var(--db-text1);
+  display:inline-flex; align-items:center; gap:6px;
+  transition:all .15s;
+}
+.btn:hover { background:var(--db-bg3); color:var(--db-text0); border-color:var(--db-acc) }
+.btn:active { transform:scale(.98) }
+.btn svg { width:14px; height:14px; flex-shrink:0 }
+
+.btn.pri {
+  background:var(--db-acc); color:#fff; border-color:var(--db-acc);
+  flex:1; justify-content:center;
+}
+.btn.pri:hover { background:#2a6bc5; border-color:#2a6bc5 }
+
+.btn.preview { border-color:var(--db-border2); color:var(--db-acc3); }
+.btn.preview:hover { background:rgba(58,123,213,0.12); border-color:var(--db-acc) }
+
+.coord-bar {
+  display:flex; align-items:center; gap:8px;
+  padding:9px 12px;
+  background:var(--db-bg2);
+  border-radius:8px; margin-bottom:.9rem;
+  font-family:'JetBrains Mono',monospace; font-size:12px;
+  flex-wrap:wrap;
+  border:1px solid var(--db-border);
+}
+.coord-val { color:var(--db-acc3); font-weight:500 }
+.coord-lbl { color:var(--db-text2) }
+.coord-sep { color:var(--db-border2) }
+.pin-dot {
+  width:9px; height:9px; border-radius:50%;
+  background:var(--db-acc2); flex-shrink:0;
+}
+.no-pin { color:var(--db-text2); font-size:12px; font-style:italic }
+
+.out-area { display:none; margin-top:.85rem }
+.out-area.vis { display:block }
+
+.out-tabs { display:flex; gap:6px; margin-bottom:9px }
+.tab-b {
+  padding:4px 13px; font-size:12px; font-weight:500;
+  border-radius:8px; cursor:pointer;
+  border:1px solid var(--db-border);
+  background:var(--db-bg2); color:var(--db-text2);
+  font-family:'Sora',sans-serif; transition:all .15s;
+}
+.tab-b.act {
+  background:rgba(58,123,213,0.2);
+  color:var(--db-acc3); border-color:var(--db-acc);
+}
+
+.code-blk {
+  background:var(--db-bg0);
+  border:1px solid var(--db-border);
+  border-radius:8px; padding:12px;
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px; color:var(--db-text2);
+  max-height:180px; overflow-y:auto;
+  line-height:1.7; white-space:pre-wrap; word-break:break-all;
+}
+
+.chips-row { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px }
+.info-chip {
+  font-size:11px; padding:3px 10px;
+  border-radius:20px;
+  background:rgba(58,123,213,0.12);
+  color:var(--db-text1);
+  font-family:'JetBrains Mono',monospace;
+  border:1px solid var(--db-border);
+  display:inline-flex; align-items:center; gap:4px;
+}
+.info-chip span { color:var(--db-acc3); font-weight:500 }
+
+.dl-btn {
+  height:32px; padding:0 13px;
+  border-radius:8px; font-size:12px; font-weight:500;
+  font-family:'Sora',sans-serif; cursor:pointer;
+  border:1px solid rgba(58,123,213,0.5);
+  color:var(--db-acc3);
+  background:rgba(58,123,213,0.12);
+  display:inline-flex; align-items:center; gap:5px;
+  transition:all .15s;
+}
+.dl-btn:hover { background:rgba(58,123,213,0.22); border-color:var(--db-acc) }
+.dl-btn svg { width:12px; height:12px }
+
+.err {
+  font-size:12px; color:#ffb3a0;
+  padding:8px 12px;
+  background:rgba(220,80,60,0.12);
+  border:1px solid rgba(220,80,60,0.3);
+  border-radius:8px; margin-top:8px; display:none;
+}
+.err.vis { display:block }
+
+.opt-badge {
+  margin-left:auto; font-size:11px;
+  padding:2px 8px; border-radius:20px;
+  background:rgba(224,123,58,0.15);
+  color:var(--db-orange2); font-weight:500;
+  border:1px solid rgba(224,123,58,0.3);
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="app-header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/>
+        <line x1="12" y1="2" x2="12" y2="8"/><line x1="12" y1="16" x2="12" y2="22"/>
+        <line x1="2" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="22" y2="12"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>KML Region Generator</h1>
+      <p>지도를 클릭해 중심 좌표를 선택하고, ROI 및 안테나 수신범위를 KML 파일로 생성합니다.</p>
+    </div>
+  </div>
+
+  <div id="map-container">
+    <div class="map-hint" id="mapHint">지도를 클릭해 중심 좌표를 선택하세요</div>
+    <div id="map"></div>
+  </div>
+
+  <div class="section">
+    <div class="sec-title">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z"/><circle cx="12" cy="10" r="3"/></svg>
+      중심 좌표 및 ROI 설정
+    </div>
+    <div class="coord-bar" id="coordBar">
+      <div class="pin-dot" id="pinDot" style="display:none"></div>
+      <span class="no-pin" id="noPinMsg">지도를 클릭하면 좌표가 표시됩니다</span>
+      <span id="coordDisplay" style="display:none">
+        <span class="coord-lbl">Lat</span>&nbsp;<span class="coord-val" id="dispLat">—</span>
+        <span class="coord-sep">&nbsp;/&nbsp;</span>
+        <span class="coord-lbl">Lon</span>&nbsp;<span class="coord-val" id="dispLon">—</span>
+      </span>
+    </div>
+    <div class="panel">
+      <div class="field">
+        <label>위도 (Latitude)</label>
+        <input type="number" id="lat" step="0.0001" placeholder="지도 클릭 또는 직접 입력">
+        <div class="hint-text">범위: -90.0 ~ 90.0 °</div>
+      </div>
+      <div class="field">
+        <label>경도 (Longitude)</label>
+        <input type="number" id="lon" step="0.0001" placeholder="지도 클릭 또는 직접 입력">
+        <div class="hint-text">범위: -180.0 ~ 180.0 °</div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="field">
+        <label>반지름 (Radius)</label>
+        <input type="number" id="radius" value="10" step="0.1" min="0.01">
+        <div class="hint-text">범위: 0.01 ~ 무제한  |  단위: km</div>
+      </div>
+      <div class="field">
+        <label>폴리곤 꼭짓점 수</label>
+        <input type="number" id="points" value="64" step="1" min="8" max="360">
+        <div class="hint-text">범위: 8 ~ 360  |  클수록 원에 가까움</div>
+      </div>
+    </div>
+    <div class="panel one">
+      <div class="field">
+        <label>ROI 이름</label>
+        <input type="text" id="roiName" value="ROI Area">
+        <div class="hint-text">KML 파일 내 표시될 레이어 이름</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="toggle-row" onclick="toggleAnt()">
+      <div class="tog" id="antTog"></div>
+      <span style="font-size:13px;font-weight:500;color:var(--db-text0)">안테나 수신범위 추가</span>
+      <span class="opt-badge">옵션</span>
+    </div>
+    <div class="ant-fields" id="antFields">
+      <div class="sec-title" style="margin-top:2px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0114.08 0"/><path d="M1.42 9a16 16 0 0121.16 0"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12" y2="20"/></svg>
+        안테나 파라미터
+      </div>
+      <div class="panel tri">
+        <div class="field">
+          <label>Elevation</label>
+          <input type="number" id="elev" value="5" step="0.1" min="0" max="90">
+          <div class="hint-text">범위: 0 ~ 90 °</div>
+        </div>
+        <div class="field">
+          <label>안테나 높이</label>
+          <input type="number" id="antH" value="10" step="1" min="0">
+          <div class="hint-text">범위: 0 ~ 무제한  |  단위: m</div>
+        </div>
+        <div class="field">
+          <label>방위각 범위</label>
+          <input type="number" id="azw" value="360" step="1" min="1" max="360">
+          <div class="hint-text">범위: 1 ~ 360 °  |  360 = 전방향</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="field">
+          <label>방위각 중심</label>
+          <input type="number" id="azc" value="0" step="1" min="0" max="359">
+          <div class="hint-text">범위: 0 ~ 359 °  |  북=0, 동=90, 남=180, 서=270</div>
+        </div>
+        <div class="field">
+          <label>안테나 이름</label>
+          <input type="text" id="antName" value="Antenna Coverage">
+          <div class="hint-text">KML 파일 내 표시될 레이어 이름</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="err" id="errMsg"></div>
+
+  <div class="btn-row">
+    <button class="btn" onclick="resetAll()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      초기화
+    </button>
+    <button class="btn preview" onclick="previewOnMap()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      지도 미리보기
+    </button>
+    <button class="btn pri" onclick="generateKML()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      KML 생성 및 다운로드
+    </button>
+  </div>
+
+  <div class="out-area" id="outArea">
+    <div style="height:1px;background:var(--db-border);margin:1rem 0"></div>
+    <div class="chips-row" id="chipsRow"></div>
+    <div class="out-tabs" id="outTabs"></div>
+    <div class="code-blk" id="codeBlk"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px" id="dlBtns"></div>
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let map, marker, roiCircle, antCircle, antEnabled = false;
+let tabContents = [], kmlFiles = [];
+
+function initMap() {
+  map = L.map('map', {zoomControl: true}).setView([37.5665, 126.9780], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 19
+  }).addTo(map);
+  map.on('click', function(e) {
+    const lat = e.latlng.lat, lon = e.latlng.lng;
+    setCoords(lat, lon); placeMarker(lat, lon); hideHint();
+  });
+}
+
+function hideHint() {
+  const h = document.getElementById('mapHint');
+  if (h) h.style.display = 'none';
+}
+
+function setCoords(lat, lon) {
+  document.getElementById('lat').value = lat.toFixed(6);
+  document.getElementById('lon').value = lon.toFixed(6);
+  document.getElementById('dispLat').textContent = lat.toFixed(6);
+  document.getElementById('dispLon').textContent = lon.toFixed(6);
+  document.getElementById('noPinMsg').style.display = 'none';
+  document.getElementById('coordDisplay').style.display = 'inline';
+  document.getElementById('pinDot').style.display = 'block';
+}
+
+function placeMarker(lat, lon) {
+  if (marker) map.removeLayer(marker);
+  const icon = L.divIcon({
+    className: '',
+    html: `<svg width="28" height="38" viewBox="0 0 28 38" xmlns="http://www.w3.org/2000/svg"><path d="M14 0C6.27 0 0 6.27 0 14c0 9.94 14 24 14 24S28 23.94 28 14C28 6.27 21.73 0 14 0z" fill="#3a7bd5"/><circle cx="14" cy="14" r="5" fill="#a8c0e8"/></svg>`,
+    iconSize: [28, 38], iconAnchor: [14, 38]
+  });
+  marker = L.marker([lat, lon], {icon}).addTo(map);
+}
+
+function toggleAnt() {
+  antEnabled = !antEnabled;
+  document.getElementById('antTog').classList.toggle('on', antEnabled);
+  document.getElementById('antFields').classList.toggle('vis', antEnabled);
+}
+
+function toRad(d){return d*Math.PI/180}
+function toDeg(r){return r*180/Math.PI}
+
+function destPt(lat,lon,bear,km){
+  const R=6371,d=km/R,lr=toRad(lat),lo=toRad(lon),br=toRad(bear);
+  const la2=Math.asin(Math.sin(lr)*Math.cos(d)+Math.cos(lr)*Math.sin(d)*Math.cos(br));
+  const lo2=lo+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(lr),Math.cos(d)-Math.sin(lr)*Math.sin(la2));
+  return [toDeg(la2),toDeg(lo2)];
+}
+
+function antRange(elev,hm){
+  const R=6371000,elR=toRad(elev);
+  return Math.max(0.01,(Math.sqrt(2*R*hm+hm*hm)*Math.cos(elR))/1000);
+}
+
+function circleCoords(lat,lon,km,n){
+  let c=[];
+  for(let i=0;i<=n;i++){const b=360/n*i;const[a,o]=destPt(lat,lon,b,km);c.push(`${o.toFixed(6)},${a.toFixed(6)},0`);}
+  return c.join('\n          ');
+}
+
+function sectorCoords(lat,lon,km,n,azC,azW){
+  let c=[];
+  c.push(`${lon.toFixed(6)},${lat.toFixed(6)},0`);
+  const s=azC-azW/2,e=azC+azW/2,steps=Math.max(8,Math.round(n*azW/360));
+  for(let i=0;i<=steps;i++){const b=s+(e-s)*i/steps;const[a,o]=destPt(lat,lon,b,km);c.push(`${o.toFixed(6)},${a.toFixed(6)},0`);}
+  c.push(`${lon.toFixed(6)},${lat.toFixed(6)},0`);
+  return c.join('\n          ');
+}
+
+function escX(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function mkROIKml(lat,lon,r,n,name){
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <n>${escX(name)}</n>\n    <Style id="roiStyle">\n      <LineStyle><color>ff3a7bd5</color><width>2</width></LineStyle>\n      <PolyStyle><color>333a7bd5</color><fill>1</fill><outline>1</outline></PolyStyle>\n    </Style>\n    <Placemark>\n      <n>${escX(name)}</n>\n      <description>Center: ${lat.toFixed(6)}, ${lon.toFixed(6)} | Radius: ${r} km</description>\n      <styleUrl>#roiStyle</styleUrl>\n      <Polygon><extrude>0</extrude><altitudeMode>clampToGround</altitudeMode>\n        <outerBoundaryIs><LinearRing><coordinates>\n          ${circleCoords(lat,lon,r,n)}\n        </coordinates></LinearRing></outerBoundaryIs>\n      </Polygon>\n    </Placemark>\n    <Placemark><n>Center</n><Point><coordinates>${lon.toFixed(6)},${lat.toFixed(6)},0</coordinates></Point></Placemark>\n  </Document>\n</kml>`;
+}
+
+function mkAntKml(lat,lon,rng,n,azC,azW,hm,elev,name){
+  const omni=azW>=360;
+  const coords=omni?circleCoords(lat,lon,rng,n):sectorCoords(lat,lon,rng,n,azC,azW);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <n>${escX(name)}</n>\n    <Style id="antStyle">\n      <LineStyle><color>ffe07b3a</color><width>2</width></LineStyle>\n      <PolyStyle><color>33e07b3a</color><fill>1</fill><outline>1</outline></PolyStyle>\n    </Style>\n    <Placemark>\n      <n>${escX(name)}</n>\n      <description>Elev: ${elev}° | H: ${hm}m | Range: ${rng.toFixed(2)} km</description>\n      <styleUrl>#antStyle</styleUrl>\n      <Polygon><extrude>0</extrude><altitudeMode>clampToGround</altitudeMode>\n        <outerBoundaryIs><LinearRing><coordinates>\n          ${coords}\n        </coordinates></LinearRing></outerBoundaryIs>\n      </Polygon>\n    </Placemark>\n    <Placemark><n>Antenna</n><Point><coordinates>${lon.toFixed(6)},${lat.toFixed(6)},${hm}</coordinates></Point></Placemark>\n  </Document>\n</kml>`;
+}
+
+function mkCombined(lat,lon,roiR,n,roiName,antRng,azC,azW,hm,elev,antName){
+  const omni=azW>=360;
+  const rc=circleCoords(lat,lon,roiR,n);
+  const ac=omni?circleCoords(lat,lon,antRng,n):sectorCoords(lat,lon,antRng,n,azC,azW);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <n>KML Export</n>\n    <Style id="roiStyle"><LineStyle><color>ff3a7bd5</color><width>2</width></LineStyle><PolyStyle><color>333a7bd5</color><fill>1</fill><outline>1</outline></PolyStyle></Style>\n    <Style id="antStyle"><LineStyle><color>ffe07b3a</color><width>2</width></LineStyle><PolyStyle><color>33e07b3a</color><fill>1</fill><outline>1</outline></PolyStyle></Style>\n    <Folder><n>${escX(roiName)}</n>\n      <Placemark><n>${escX(roiName)}</n><description>Radius: ${roiR} km</description><styleUrl>#roiStyle</styleUrl>\n        <Polygon><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>\n          ${rc}\n        </coordinates></LinearRing></outerBoundaryIs></Polygon>\n      </Placemark>\n      <Placemark><n>Center</n><Point><coordinates>${lon.toFixed(6)},${lat.toFixed(6)},0</coordinates></Point></Placemark>\n    </Folder>\n    <Folder><n>${escX(antName)}</n>\n      <Placemark><n>${escX(antName)}</n><description>Elev: ${elev}° | Range: ${antRng.toFixed(2)} km</description><styleUrl>#antStyle</styleUrl>\n        <Polygon><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>\n          ${ac}\n        </coordinates></LinearRing></outerBoundaryIs></Polygon>\n      </Placemark>\n      <Placemark><n>Antenna</n><Point><coordinates>${lon.toFixed(6)},${lat.toFixed(6)},${hm}</coordinates></Point></Placemark>\n    </Folder>\n  </Document>\n</kml>`;
+}
+
+function clearPreviews(){
+  if(roiCircle){map.removeLayer(roiCircle);roiCircle=null;}
+  if(antCircle){map.removeLayer(antCircle);antCircle=null;}
+}
+
+function previewOnMap(){
+  const lat=parseFloat(document.getElementById('lat').value);
+  const lon=parseFloat(document.getElementById('lon').value);
+  const radius=parseFloat(document.getElementById('radius').value);
+  if(isNaN(lat)||isNaN(lon)||isNaN(radius)||radius<=0){showErr('좌표와 반지름을 먼저 입력하세요.');return;}
+  hideErr(); clearPreviews();
+  placeMarker(lat,lon);
+  roiCircle=L.circle([lat,lon],{radius:radius*1000,color:'#3a7bd5',weight:2,fillColor:'#3a7bd5',fillOpacity:0.13}).addTo(map);
+  if(antEnabled){
+    const elev=parseFloat(document.getElementById('elev').value)||5;
+    const ht=parseFloat(document.getElementById('antH').value)||10;
+    const azW=parseFloat(document.getElementById('azw').value)||360;
+    const rng=antRange(elev,ht);
+    if(azW>=360){
+      antCircle=L.circle([lat,lon],{radius:rng*1000,color:'#e07b3a',weight:2,fillColor:'#e07b3a',fillOpacity:0.10}).addTo(map);
+    } else {
+      const azC=parseFloat(document.getElementById('azc').value)||0;
+      const pts=[]; const steps=64;
+      const s=azC-azW/2, e2=azC+azW/2;
+      pts.push([lat,lon]);
+      for(let i=0;i<=steps;i++){const b=s+(e2-s)*i/steps;const[a,o]=destPt(lat,lon,b,rng);pts.push([a,o]);}
+      pts.push([lat,lon]);
+      antCircle=L.polygon(pts,{color:'#e07b3a',weight:2,fillColor:'#e07b3a',fillOpacity:0.10}).addTo(map);
+    }
+  }
+  const bounds=roiCircle.getBounds();
+  if(antCircle&&antCircle.getBounds) bounds.extend(antCircle.getBounds());
+  map.fitBounds(bounds,{padding:[30,30]});
+}
+
+function generateKML(){
+  hideErr();
+  const lat=parseFloat(document.getElementById('lat').value);
+  const lon=parseFloat(document.getElementById('lon').value);
+  const radius=parseFloat(document.getElementById('radius').value);
+  const n=parseInt(document.getElementById('points').value);
+  const roiName=document.getElementById('roiName').value||'ROI Area';
+  if(isNaN(lat)||lat<-90||lat>90){showErr('위도 값이 올바르지 않습니다 (-90 ~ 90).');return;}
+  if(isNaN(lon)||lon<-180||lon>180){showErr('경도 값이 올바르지 않습니다 (-180 ~ 180).');return;}
+  if(isNaN(radius)||radius<=0){showErr('반지름은 0보다 커야 합니다.');return;}
+  if(n<8||n>360){showErr('꼭짓점 수는 8~360 사이로 입력하세요.');return;}
+
+  tabContents=[]; kmlFiles=[];
+  const roiKml=mkROIKml(lat,lon,radius,n,roiName);
+  tabContents.push({label:'ROI',content:roiKml});
+  kmlFiles.push({name:`roi_${roiName.replace(/\s+/g,'_')}.kml`,content:roiKml});
+
+  let antRng=null;
+  if(antEnabled){
+    const elev=parseFloat(document.getElementById('elev').value);
+    const ht=parseFloat(document.getElementById('antH').value);
+    const azW=parseFloat(document.getElementById('azw').value);
+    const azC=parseFloat(document.getElementById('azc').value);
+    const antName=document.getElementById('antName').value||'Antenna Coverage';
+    if(isNaN(elev)||elev<0||elev>90){showErr('Elevation은 0~90° 사이로 입력하세요.');return;}
+    if(isNaN(ht)||ht<0){showErr('안테나 높이는 0 이상이어야 합니다.');return;}
+    if(isNaN(azW)||azW<1||azW>360){showErr('방위각 범위는 1~360° 사이로 입력하세요.');return;}
+    antRng=antRange(elev,ht);
+    const aKml=mkAntKml(lat,lon,antRng,n,azC,azW,ht,elev,antName);
+    tabContents.push({label:'안테나 커버리지',content:aKml});
+    kmlFiles.push({name:`antenna_${antName.replace(/\s+/g,'_')}.kml`,content:aKml});
+    const cKml=mkCombined(lat,lon,radius,n,roiName,antRng,azC,azW,ht,elev,antName);
+    tabContents.push({label:'통합 KML',content:cKml});
+    kmlFiles.push({name:'combined_roi_antenna.kml',content:cKml});
+  }
+
+  previewOnMap();
+
+  const cr=document.getElementById('chipsRow');
+  cr.innerHTML=`
+    <div class="info-chip">Lat <span>${lat.toFixed(4)}</span></div>
+    <div class="info-chip">Lon <span>${lon.toFixed(4)}</span></div>
+    <div class="info-chip">ROI 반지름 <span>${radius} km</span></div>
+    ${antRng!==null?`<div class="info-chip">안테나 추정 범위 <span>${antRng.toFixed(2)} km</span></div>`:''}
+  `;
+
+  const tabs=document.getElementById('outTabs');
+  tabs.innerHTML='';
+  tabContents.forEach((t,i)=>{
+    const b=document.createElement('button');
+    b.className='tab-b'+(i===0?' act':'');
+    b.textContent=t.label;
+    b.onclick=()=>{
+      document.querySelectorAll('.tab-b').forEach((x,j)=>x.classList.toggle('act',j===i));
+      document.getElementById('codeBlk').textContent=tabContents[i].content;
+    };
+    tabs.appendChild(b);
+  });
+  document.getElementById('codeBlk').textContent=tabContents[0].content;
+
+  const dlArea=document.getElementById('dlBtns');
+  dlArea.innerHTML='';
+  kmlFiles.forEach(f=>{
+    const b=document.createElement('button');
+    b.className='dl-btn';
+    b.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>${f.name}`;
+    b.onclick=()=>{
+      const blob=new Blob([f.content],{type:'application/vnd.google-earth.kml+xml'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); a.href=url; a.download=f.name; a.click();
+      URL.revokeObjectURL(url);
+    };
+    dlArea.appendChild(b);
+  });
+
+  document.getElementById('outArea').classList.add('vis');
+  kmlFiles.forEach(f=>{
+    const blob=new Blob([f.content],{type:'application/vnd.google-earth.kml+xml'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=f.name; a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+function resetAll(){
+  ['lat','lon'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('radius').value='10';
+  document.getElementById('points').value='64';
+  document.getElementById('roiName').value='ROI Area';
+  document.getElementById('elev').value='5';
+  document.getElementById('antH').value='10';
+  document.getElementById('azw').value='360';
+  document.getElementById('azc').value='0';
+  document.getElementById('antName').value='Antenna Coverage';
+  document.getElementById('noPinMsg').style.display='';
+  document.getElementById('coordDisplay').style.display='none';
+  document.getElementById('pinDot').style.display='none';
+  document.getElementById('mapHint').style.display='';
+  if(antEnabled) toggleAnt();
+  clearPreviews();
+  if(marker){map.removeLayer(marker);marker=null;}
+  document.getElementById('outArea').classList.remove('vis');
+  hideErr();
+  map.setView([37.5665,126.9780],7);
+}
+
+function showErr(m){const e=document.getElementById('errMsg');e.textContent=m;e.classList.add('vis');}
+function hideErr(){document.getElementById('errMsg').classList.remove('vis');}
+
+document.getElementById('lat').addEventListener('change',function(){
+  const lat=parseFloat(this.value),lon=parseFloat(document.getElementById('lon').value);
+  if(!isNaN(lat)&&!isNaN(lon)){setCoords(lat,lon);placeMarker(lat,lon);hideHint();}
+});
+document.getElementById('lon').addEventListener('change',function(){
+  const lat=parseFloat(document.getElementById('lat').value),lon=parseFloat(this.value);
+  if(!isNaN(lat)&&!isNaN(lon)){setCoords(lat,lon);placeMarker(lat,lon);hideHint();}
+});
+
+initMap();
+</script>
+</body>
+</html>

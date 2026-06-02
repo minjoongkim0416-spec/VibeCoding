@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스테레오 계산기</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#f4f2ff;min-height:100vh;padding:2rem 1rem;color:#222}
+.wrap{max-width:720px;margin:0 auto}
+.header{text-align:center;margin-bottom:2rem}
+.header h1{font-size:26px;font-weight:700;background:linear-gradient(135deg,#7F77DD,#3C3489);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px}
+.header p{font-size:14px;color:#888}
+.main-tabs{display:flex;gap:8px;margin-bottom:1.5rem;background:#fff;padding:6px;border-radius:14px;box-shadow:0 2px 12px rgba(127,119,221,.12)}
+.main-tab{flex:1;padding:11px;border:none;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;background:transparent;color:#888;transition:all .2s}
+.main-tab.active{background:linear-gradient(135deg,#7F77DD,#534AB7);color:#fff;box-shadow:0 2px 8px rgba(127,119,221,.35)}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:#fff;border-radius:16px;padding:1.5rem;margin-bottom:1rem;box-shadow:0 2px 16px rgba(127,119,221,.08)}
+.row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.field{flex:1;min-width:120px}
+.field label{font-size:12px;color:#888;display:block;margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.field input{width:100%;padding:11px 14px;border:1.5px solid #e8e4ff;border-radius:10px;font-size:15px;background:#faf9ff;color:#222;outline:none;transition:border-color .15s}
+.field input:focus{border-color:#7F77DD;box-shadow:0 0 0 3px rgba(127,119,221,.13)}
+.swap-btn{padding:11px 16px;border:1.5px solid #e8e4ff;border-radius:10px;font-size:16px;cursor:pointer;background:#faf9ff;color:#7F77DD;transition:all .15s;flex-shrink:0}
+.swap-btn:hover{background:#EEEDFE;border-color:#7F77DD}
+.result-box{background:linear-gradient(135deg,#EEEDFE 0%,#e6f1fb 100%);border:1.5px solid #AFA9EC;border-radius:14px;padding:1.25rem 1.5rem;text-align:center;margin-top:1rem;transition:all .25s}
+.result-label{font-size:11px;color:#534AB7;font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.result-val{font-size:34px;font-weight:700;color:#3C3489;letter-spacing:-.02em}
+.result-unit{font-size:13px;color:#7F77DD;margin-top:5px}
+.result-error{background:linear-gradient(135deg,#FCEBEB,#fff0f0);border-color:#F09595}
+.result-error .result-label{color:#A32D2D}
+.result-error .result-val{font-size:20px;color:#A32D2D}
+.result-error .result-unit{color:#E24B4A}
+.btn-row{display:flex;gap:8px;margin-top:1rem}
+.btn{flex:1;padding:10px;border:1.5px solid #e8e4ff;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;background:#faf9ff;color:#534AB7;transition:all .15s}
+.btn:hover{background:#EEEDFE;border-color:#7F77DD}
+.btn:active{transform:scale(.98)}
+.chart-wrap{background:#fff;border-radius:16px;padding:1.25rem;box-shadow:0 2px 16px rgba(127,119,221,.08);margin-bottom:1rem}
+.chart-title{font-size:12px;font-weight:600;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
+.chart-area{position:relative;height:200px}
+.mini-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:1rem}
+.stat{background:#fff;border-radius:12px;padding:1rem;text-align:center;box-shadow:0 2px 10px rgba(127,119,221,.07)}
+.stat-l{font-size:11px;color:#aaa;margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.stat-v{font-size:20px;font-weight:600;color:#3C3489}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:3px 10px;border-radius:20px;background:#EEEDFE;color:#534AB7;margin-bottom:1rem}
+.sub-tabs{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap}
+.sub-tab{flex:1;min-width:100px;padding:8px 6px;border:1.5px solid #e8e4ff;border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;background:#faf9ff;color:#888;transition:all .2s;text-align:center}
+.sub-tab.active{background:linear-gradient(135deg,#7F77DD,#534AB7);color:#fff;border-color:#7F77DD}
+.sub-panel{display:none}
+.sub-panel.active{display:block}
+.formula-box{background:#f8f6ff;border-left:3px solid #7F77DD;border-radius:0 10px 10px 0;padding:.75rem 1rem;margin-top:1rem;font-size:13px;color:#534AB7}
+.formula-box span{font-family:'Courier New',monospace;font-weight:600}
+@keyframes pop{0%{transform:scale(.95);opacity:.5}60%{transform:scale(1.02)}100%{transform:scale(1);opacity:1}}
+.pop{animation:pop .3s ease-out}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>스테레오 계산기</h1>
+    <p>B/H ↔ Convergence Angle 변환 &amp; Pitch / Roll / ONA 계산</p>
+  </div>
+
+  <div class="main-tabs">
+    <button class="main-tab active" onclick="switchMain('bh')">B/H ↔ Convergence Angle</button>
+    <button class="main-tab" onclick="switchMain('ona')">Pitch / Roll / ONA</button>
+  </div>
+
+  <!-- Panel 1: BH -->
+  <div id="panel-bh" class="panel active">
+    <div class="card">
+      <div class="badge" id="mode-badge">모드: B/H → Convergence Angle</div>
+      <div class="row">
+        <div class="field">
+          <label id="in-label">B/H 값</label>
+          <input type="number" id="input-bh" placeholder="예: 0.5" step="0.01" oninput="calcBH()">
+        </div>
+        <button class="swap-btn" onclick="swapBH()" title="방향 전환">⇄</button>
+        <div class="field">
+          <div class="result-box" id="result-bh" style="margin-top:0">
+            <div class="result-label" id="res-label-bh">결과</div>
+            <div class="result-val" id="res-val-bh">—</div>
+            <div class="result-unit" id="res-unit-bh">값을 입력하세요</div>
+          </div>
+        </div>
+      </div>
+      <div class="formula-box">공식: <span id="bh-formula">Convergence = 2 × atan(B/H ÷ 2) × (180/π)</span></div>
+      <div class="btn-row">
+        <button class="btn" onclick="resetBH()">초기화</button>
+      </div>
+    </div>
+    <div class="mini-stats">
+      <div class="stat"><div class="stat-l">입력값</div><div class="stat-v" id="cur-bh">—</div></div>
+      <div class="stat"><div class="stat-l">결과값</div><div class="stat-v" id="cur-conv">—</div></div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">B/H에 따른 Convergence Angle 분포</div>
+      <div class="chart-area"><canvas id="chart-bh"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Panel 2: ONA -->
+  <div id="panel-ona" class="panel">
+    <div class="sub-tabs">
+      <button class="sub-tab active" onclick="switchSub('forward')">Pitch + Roll → ONA</button>
+      <button class="sub-tab" onclick="switchSub('findRoll')">ONA + Pitch → Roll</button>
+      <button class="sub-tab" onclick="switchSub('findPitch')">ONA + Roll → Pitch</button>
+    </div>
+
+    <!-- Sub 1: forward -->
+    <div id="sub-forward" class="sub-panel active">
+      <div class="card">
+        <div class="badge">Pitch + Roll → ONA</div>
+        <div class="row">
+          <div class="field"><label>Pitch (°)</label><input type="number" id="input-pitch" placeholder="예: 14" step="0.1" oninput="calcForward()"></div>
+          <div class="field"><label>Roll (°)</label><input type="number" id="input-roll" placeholder="예: 5" step="0.1" oninput="calcForward()"></div>
+        </div>
+        <div class="result-box" id="result-forward">
+          <div class="result-label">ONA 값</div>
+          <div class="result-val" id="res-val-forward">—</div>
+          <div class="result-unit" id="res-unit-forward">Pitch와 Roll 값을 입력하세요</div>
+        </div>
+        <div class="formula-box">공식: <span>ONA = √(Pitch² + Roll²)</span></div>
+        <div class="btn-row"><button class="btn" onclick="resetForward()">초기화</button></div>
+      </div>
+      <div class="mini-stats">
+        <div class="stat"><div class="stat-l">현재 Pitch</div><div class="stat-v" id="cur-pitch">—</div></div>
+        <div class="stat"><div class="stat-l">현재 Roll</div><div class="stat-v" id="cur-roll">—</div></div>
+      </div>
+    </div>
+
+    <!-- Sub 2: ONA + Pitch → Roll -->
+    <div id="sub-findRoll" class="sub-panel">
+      <div class="card">
+        <div class="badge">ONA + Pitch → Roll</div>
+        <div class="row">
+          <div class="field"><label>ONA (°)</label><input type="number" id="input-ona-fr" placeholder="예: 14.849" step="0.01" oninput="calcFindRoll()"></div>
+          <div class="field"><label>Pitch (°)</label><input type="number" id="input-pitch-fr" placeholder="예: 14" step="0.1" oninput="calcFindRoll()"></div>
+        </div>
+        <div class="result-box" id="result-fr">
+          <div class="result-label">Roll 값</div>
+          <div class="result-val" id="res-val-fr">—</div>
+          <div class="result-unit" id="res-unit-fr">ONA와 Pitch 값을 입력하세요</div>
+        </div>
+        <div class="formula-box">공식: <span>Roll = √(ONA² - Pitch²)</span></div>
+        <div class="btn-row"><button class="btn" onclick="resetFR()">초기화</button></div>
+      </div>
+      <div class="mini-stats">
+        <div class="stat"><div class="stat-l">입력 ONA</div><div class="stat-v" id="cur-ona-fr">—</div></div>
+        <div class="stat"><div class="stat-l">입력 Pitch</div><div class="stat-v" id="cur-pitch-fr">—</div></div>
+      </div>
+    </div>
+
+    <!-- Sub 3: ONA + Roll → Pitch -->
+    <div id="sub-findPitch" class="sub-panel">
+      <div class="card">
+        <div class="badge">ONA + Roll → Pitch</div>
+        <div class="row">
+          <div class="field"><label>ONA (°)</label><input type="number" id="input-ona-fp" placeholder="예: 14.849" step="0.01" oninput="calcFindPitch()"></div>
+          <div class="field"><label>Roll (°)</label><input type="number" id="input-roll-fp" placeholder="예: 5" step="0.1" oninput="calcFindPitch()"></div>
+        </div>
+        <div class="result-box" id="result-fp">
+          <div class="result-label">Pitch 값</div>
+          <div class="result-val" id="res-val-fp">—</div>
+          <div class="result-unit" id="res-unit-fp">ONA와 Roll 값을 입력하세요</div>
+        </div>
+        <div class="formula-box">공식: <span>Pitch = √(ONA² - Roll²)</span></div>
+        <div class="btn-row"><button class="btn" onclick="resetFP()">초기화</button></div>
+      </div>
+      <div class="mini-stats">
+        <div class="stat"><div class="stat-l">입력 ONA</div><div class="stat-v" id="cur-ona-fp">—</div></div>
+        <div class="stat"><div class="stat-l">입력 Roll</div><div class="stat-v" id="cur-roll-fp">—</div></div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-title">Pitch / Roll / ONA 관계 차트</div>
+      <div class="chart-area"><canvas id="chart-ona"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var bhMode = 'bh2conv';
+var chartBH = null;
+var chartONA = null;
+
+function bhToConv(bh) { return 2 * Math.atan(bh / 2) * (180 / Math.PI); }
+function convToBH(c) { return 2 * Math.tan(c * Math.PI / 360); }
+function onaCalc(p, r) { return Math.sqrt(p * p + r * r); }
+
+function switchMain(t) {
+  var tabs = document.querySelectorAll('.main-tab');
+  tabs[0].classList.toggle('active', t === 'bh');
+  tabs[1].classList.toggle('active', t === 'ona');
+  document.getElementById('panel-bh').classList.toggle('active', t === 'bh');
+  document.getElementById('panel-ona').classList.toggle('active', t === 'ona');
+  if (t === 'ona' && !chartONA) { setTimeout(initONAChart, 50); }
+}
+
+function switchSub(m) {
+  var tabs = document.querySelectorAll('.sub-tab');
+  var modes = ['forward', 'findRoll', 'findPitch'];
+  for (var i = 0; i < tabs.length; i++) {
+    tabs[i].classList.toggle('active', modes[i] === m);
+  }
+  for (var i = 0; i < modes.length; i++) {
+    var el = document.getElementById('sub-' + modes[i]);
+    el.classList.toggle('active', modes[i] === m);
+  }
+}
+
+function pop(id) {
+  var el = document.getElementById(id);
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+function setResult(id, val, unit, isError) {
+  var box = document.getElementById(id);
+  var rv = document.getElementById('res-val-' + id.replace('result-', ''));
+  var ru = document.getElementById('res-unit-' + id.replace('result-', ''));
+  if (isError) {
+    box.classList.add('result-error');
+  } else {
+    box.classList.remove('result-error');
+  }
+  rv.textContent = val;
+  ru.textContent = unit;
+  pop(id);
+}
+
+// BH Calculator
+function calcBH() {
+  var v = parseFloat(document.getElementById('input-bh').value);
+  if (isNaN(v)) {
+    document.getElementById('res-val-bh').textContent = '—';
+    document.getElementById('res-unit-bh').textContent = '값을 입력하세요';
+    document.getElementById('cur-bh').textContent = '—';
+    document.getElementById('cur-conv').textContent = '—';
+    return;
+  }
+  var res, dispVal, dispUnit;
+  if (bhMode === 'bh2conv') {
+    res = bhToConv(v);
+    dispVal = res.toFixed(4) + '°';
+    dispUnit = 'B/H ' + v + ' → Convergence Angle';
+    document.getElementById('cur-bh').textContent = v;
+    document.getElementById('cur-conv').textContent = res.toFixed(4) + '°';
+  } else {
+    res = convToBH(v);
+    dispVal = res.toFixed(6);
+    dispUnit = 'Convergence ' + v + '° → B/H';
+    document.getElementById('cur-bh').textContent = v + '°';
+    document.getElementById('cur-conv').textContent = res.toFixed(6);
+  }
+  document.getElementById('res-val-bh').textContent = dispVal;
+  document.getElementById('res-unit-bh').textContent = dispUnit;
+  document.getElementById('result-bh').classList.remove('result-error');
+  pop('result-bh');
+  updateBHChart(v);
+}
+
+function swapBH() {
+  bhMode = (bhMode === 'bh2conv') ? 'conv2bh' : 'bh2conv';
+  var isForward = (bhMode === 'bh2conv');
+  document.getElementById('in-label').textContent = isForward ? 'B/H 값' : 'Convergence Angle (°)';
+  document.getElementById('mode-badge').textContent = '모드: ' + (isForward ? 'B/H → Convergence Angle' : 'Convergence Angle → B/H');
+  document.getElementById('bh-formula').textContent = isForward
+    ? 'Convergence = 2 × atan(B/H ÷ 2) × (180/π)'
+    : 'B/H = 2 × tan(Convergence ÷ 2 × π/180)';
+  document.getElementById('input-bh').value = '';
+  document.getElementById('input-bh').placeholder = isForward ? '예: 0.5' : '예: 30';
+  document.getElementById('res-val-bh').textContent = '—';
+  document.getElementById('res-unit-bh').textContent = '값을 입력하세요';
+  document.getElementById('cur-bh').textContent = '—';
+  document.getElementById('cur-conv').textContent = '—';
+}
+
+function resetBH() {
+  document.getElementById('input-bh').value = '';
+  document.getElementById('res-val-bh').textContent = '—';
+  document.getElementById('res-unit-bh').textContent = '값을 입력하세요';
+  document.getElementById('cur-bh').textContent = '—';
+  document.getElementById('cur-conv').textContent = '—';
+  initBHChart();
+}
+
+// ONA Forward
+function calcForward() {
+  var p = parseFloat(document.getElementById('input-pitch').value);
+  var r = parseFloat(document.getElementById('input-roll').value);
+  document.getElementById('cur-pitch').textContent = isNaN(p) ? '—' : p.toFixed(1) + '°';
+  document.getElementById('cur-roll').textContent = isNaN(r) ? '—' : r.toFixed(1) + '°';
+  if (isNaN(p) || isNaN(r)) {
+    document.getElementById('res-val-forward').textContent = '—';
+    document.getElementById('res-unit-forward').textContent = 'Pitch와 Roll 값을 입력하세요';
+    return;
+  }
+  var ona = onaCalc(p, r);
+  document.getElementById('res-val-forward').textContent = ona.toFixed(5) + '°';
+  document.getElementById('res-unit-forward').textContent = 'Pitch ' + p + '° + Roll ' + r + '° → ONA';
+  document.getElementById('result-forward').classList.remove('result-error');
+  pop('result-forward');
+  updateONAChart(p, r);
+}
+
+function resetForward() {
+  document.getElementById('input-pitch').value = '';
+  document.getElementById('input-roll').value = '';
+  document.getElementById('res-val-forward').textContent = '—';
+  document.getElementById('res-unit-forward').textContent = 'Pitch와 Roll 값을 입력하세요';
+  document.getElementById('cur-pitch').textContent = '—';
+  document.getElementById('cur-roll').textContent = '—';
+  initONAChart();
+}
+
+// Find Roll
+function calcFindRoll() {
+  var ona = parseFloat(document.getElementById('input-ona-fr').value);
+  var p = parseFloat(document.getElementById('input-pitch-fr').value);
+  document.getElementById('cur-ona-fr').textContent = isNaN(ona) ? '—' : ona.toFixed(4) + '°';
+  document.getElementById('cur-pitch-fr').textContent = isNaN(p) ? '—' : p.toFixed(1) + '°';
+  if (isNaN(ona) || isNaN(p)) {
+    document.getElementById('res-val-fr').textContent = '—';
+    document.getElementById('res-unit-fr').textContent = 'ONA와 Pitch 값을 입력하세요';
+    document.getElementById('result-fr').classList.remove('result-error');
+    return;
+  }
+  if (Math.abs(p) > ona) {
+    document.getElementById('res-val-fr').textContent = '입력 오류';
+    document.getElementById('res-unit-fr').textContent = 'ONA는 Pitch보다 크거나 같아야 해요';
+    document.getElementById('result-fr').classList.add('result-error');
+    return;
+  }
+  var roll = Math.sqrt(ona * ona - p * p);
+  document.getElementById('res-val-fr').textContent = roll.toFixed(5) + '°';
+  document.getElementById('res-unit-fr').textContent = 'ONA ' + ona.toFixed(4) + '°, Pitch ' + p + '° → Roll';
+  document.getElementById('result-fr').classList.remove('result-error');
+  pop('result-fr');
+}
+
+function resetFR() {
+  document.getElementById('input-ona-fr').value = '';
+  document.getElementById('input-pitch-fr').value = '';
+  document.getElementById('res-val-fr').textContent = '—';
+  document.getElementById('res-unit-fr').textContent = 'ONA와 Pitch 값을 입력하세요';
+  document.getElementById('cur-ona-fr').textContent = '—';
+  document.getElementById('cur-pitch-fr').textContent = '—';
+  document.getElementById('result-fr').classList.remove('result-error');
+}
+
+// Find Pitch
+function calcFindPitch() {
+  var ona = parseFloat(document.getElementById('input-ona-fp').value);
+  var r = parseFloat(document.getElementById('input-roll-fp').value);
+  document.getElementById('cur-ona-fp').textContent = isNaN(ona) ? '—' : ona.toFixed(4) + '°';
+  document.getElementById('cur-roll-fp').textContent = isNaN(r) ? '—' : r.toFixed(1) + '°';
+  if (isNaN(ona) || isNaN(r)) {
+    document.getElementById('res-val-fp').textContent = '—';
+    document.getElementById('res-unit-fp').textContent = 'ONA와 Roll 값을 입력하세요';
+    document.getElementById('result-fp').classList.remove('result-error');
+    return;
+  }
+  if (Math.abs(r) > ona) {
+    document.getElementById('res-val-fp').textContent = '입력 오류';
+    document.getElementById('res-unit-fp').textContent = 'ONA는 Roll보다 크거나 같아야 해요';
+    document.getElementById('result-fp').classList.add('result-error');
+    return;
+  }
+  var pitch = Math.sqrt(ona * ona - r * r);
+  document.getElementById('res-val-fp').textContent = pitch.toFixed(5) + '°';
+  document.getElementById('res-unit-fp').textContent = 'ONA ' + ona.toFixed(4) + '°, Roll ' + r + '° → Pitch';
+  document.getElementById('result-fp').classList.remove('result-error');
+  pop('result-fp');
+}
+
+function resetFP() {
+  document.getElementById('input-ona-fp').value = '';
+  document.getElementById('input-roll-fp').value = '';
+  document.getElementById('res-val-fp').textContent = '—';
+  document.getElementById('res-unit-fp').textContent = 'ONA와 Roll 값을 입력하세요';
+  document.getElementById('cur-ona-fp').textContent = '—';
+  document.getElementById('cur-roll-fp').textContent = '—';
+  document.getElementById('result-fp').classList.remove('result-error');
+}
+
+// Charts
+function initBHChart() {
+  var labels = [], data = [];
+  for (var b = 0.1; b <= 2.0; b = Math.round((b + 0.1) * 100) / 100) {
+    labels.push(b.toFixed(1));
+    data.push(parseFloat(bhToConv(b).toFixed(3)));
+  }
+  var ctx = document.getElementById('chart-bh').getContext('2d');
+  if (chartBH) { chartBH.destroy(); }
+  chartBH = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Convergence Angle (°)',
+        data: data,
+        borderColor: '#7F77DD',
+        backgroundColor: 'rgba(127,119,221,.1)',
+        fill: true, tension: .4, pointRadius: 3,
+        pointBackgroundColor: '#534AB7', borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(i) { return i.parsed.y.toFixed(3) + '°'; } } } },
+      scales: {
+        x: { title: { display: true, text: 'B/H', font: { size: 11 } }, grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 10 } } },
+        y: { title: { display: true, text: 'Convergence Angle (°)', font: { size: 11 } }, grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateBHChart(val) {
+  if (!chartBH) { return; }
+  var pts = [];
+  for (var b = 0.1; b <= 2.0; b = Math.round((b + 0.1) * 100) / 100) {
+    pts.push(Math.abs(b - val) < 0.06 ? 7 : 3);
+  }
+  chartBH.data.datasets[0].pointRadius = pts;
+  chartBH.update();
+}
+
+function initONAChart() {
+  var labels = [], dP = [], dR = [], dO = [];
+  for (var i = 0; i <= 20; i += 2) {
+    labels.push(i);
+    dP.push(i);
+    dR.push(parseFloat((i * 0.35).toFixed(2)));
+    dO.push(parseFloat(onaCalc(i, i * 0.35).toFixed(3)));
+  }
+  var ctx = document.getElementById('chart-ona').getContext('2d');
+  if (chartONA) { chartONA.destroy(); }
+  chartONA = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: 'Pitch', data: dP, backgroundColor: 'rgba(127,119,221,.65)', borderRadius: 4 },
+        { label: 'Roll', data: dR, backgroundColor: 'rgba(29,158,117,.55)', borderRadius: 4 },
+        { label: 'ONA', data: dO, type: 'line', borderColor: '#D85A30', backgroundColor: 'transparent', tension: .4, pointRadius: 4, pointBackgroundColor: '#D85A30', borderWidth: 2.5 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { font: { size: 11 }, boxWidth: 12 } } },
+      scales: {
+        x: { grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 10 } } },
+        y: { grid: { color: 'rgba(0,0,0,.05)' }, ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+function updateONAChart(pitch, roll) {
+  if (!chartONA) { return; }
+  var labels = [], dP = [], dR = [], dO = [];
+  var mx = Math.max(pitch, roll, 10) * 1.4;
+  var step = Math.max(mx / 10, 1);
+  for (var i = 0; i <= mx; i += step) {
+    var p = parseFloat(i.toFixed(1));
+    var r = parseFloat((i * (roll / Math.max(pitch, 0.001))).toFixed(2));
+    labels.push(p);
+    dP.push(p);
+    dR.push(r);
+    dO.push(parseFloat(onaCalc(p, r).toFixed(3)));
+  }
+  chartONA.data.labels = labels;
+  chartONA.data.datasets[0].data = dP;
+  chartONA.data.datasets[1].data = dR;
+  chartONA.data.datasets[2].data = dO;
+  chartONA.update();
+}
+
+window.onload = function() { initBHChart(); };
+</script>
+</body>
+</html>

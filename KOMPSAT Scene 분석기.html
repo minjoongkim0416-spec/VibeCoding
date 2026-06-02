@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KOMPSAT Scene 분석기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Pretendard:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13161e;
+    --bg3: #1a1e2a;
+    --bg4: #222636;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf2;
+    --text2: #8b90a8;
+    --text3: #555a72;
+    --accent: #5b8fff;
+    --accent2: #3d6fe8;
+    --accent-bg: rgba(91,143,255,0.1);
+    --accent-border: rgba(91,143,255,0.3);
+    --green: #3ecf8e;
+    --green-bg: rgba(62,207,142,0.08);
+    --green-border: rgba(62,207,142,0.25);
+    --amber: #f5a623;
+    --red: #ff5f5f;
+    --red-bg: rgba(255,95,95,0.08);
+    --red-border: rgba(255,95,95,0.25);
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo-mark {
+    width: 28px; height: 28px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .logo-mark svg { width: 15px; height: 15px; stroke: #fff; fill: none; stroke-width: 2; }
+  header h1 { font-size: 14px; font-weight: 600; letter-spacing: .02em; }
+  header span { font-size: 12px; color: var(--text3); margin-left: 4px; font-weight: 400; }
+  .header-right { margin-left: auto; font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; }
+
+  /* ── Layout ── */
+  .container { max-width: 1100px; margin: 0 auto; padding: 36px 32px 60px; }
+
+  /* ── Drop zone ── */
+  #drop-zone {
+    border: 1.5px dashed var(--border2);
+    border-radius: 14px;
+    padding: 52px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s, background .2s;
+    margin-bottom: 32px;
+    position: relative;
+    background: var(--bg2);
+  }
+  #drop-zone:hover, #drop-zone.over {
+    border-color: var(--accent);
+    background: rgba(91,143,255,0.05);
+  }
+  #drop-zone input { display: none; }
+  .dz-icon {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+  }
+  .dz-icon svg { width: 22px; height: 22px; stroke: var(--accent); fill: none; stroke-width: 1.5; }
+  .dz-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .dz-sub { font-size: 13px; color: var(--text3); }
+  .dz-sub em { color: var(--text2); font-style: normal; }
+
+  /* ── Messages ── */
+  .msg { border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .msg-ok { background: var(--green-bg); border: 1px solid var(--green-border); color: var(--green); }
+  .msg-err { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red); }
+  .msg svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+  /* ── Summary cards ── */
+  .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 28px; }
+  .metric {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent) 0%, transparent 100%);
+    opacity: 0.6;
+  }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; }
+  .metric-value { font-size: 28px; font-weight: 600; line-height: 1; color: var(--text); }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 6px; font-family: 'DM Mono', monospace; }
+
+  /* ── Tabs ── */
+  .tab-bar { display: flex; gap: 2px; margin-bottom: 20px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+  .tab {
+    flex: 1; font-size: 12.5px; font-weight: 500; padding: 7px 10px;
+    border: none; background: transparent; color: var(--text2);
+    border-radius: 7px; cursor: pointer; transition: all .15s;
+    font-family: 'Pretendard', sans-serif; white-space: nowrap;
+  }
+  .tab:hover { color: var(--text); background: var(--bg3); }
+  .tab.active { background: var(--bg4); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .panel-inner { overflow-x: auto; }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    padding: 11px 16px;
+    text-align: left;
+    font-size: 11px; font-weight: 500; color: var(--text3);
+    text-transform: uppercase; letter-spacing: .06em;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+    white-space: nowrap;
+  }
+  thead th.num { text-align: right; }
+  tbody td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: rgba(255,255,255,0.02); }
+  td.num { text-align: right; }
+  tr.total-row td {
+    background: var(--bg3);
+    font-weight: 600;
+    color: var(--text);
+    border-top: 1px solid var(--border2);
+  }
+
+  /* ── Sat badge ── */
+  .sat-badge {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    margin-right: 6px;
+    font-weight: 500;
+  }
+
+  /* ── KGRS badge ── */
+  .kgrs-badge {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(62,207,142,0.08);
+    color: #3ecf8e;
+    border: 1px solid rgba(62,207,142,0.25);
+    margin-right: 4px;
+    font-weight: 500;
+  }
+  .pass-badge {
+    background: rgba(245,166,35,0.1);
+    color: #f5a623;
+    border-color: rgba(245,166,35,0.3);
+  }
+
+  /* ── Bar ── */
+  .bar-cell { width: 90px; }
+  .bar-wrap { height: 5px; background: var(--bg4); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width .4s ease; }
+
+  /* ── Scene list ── */
+  .scene-list {
+    font-family: 'DM Mono', monospace;
+    font-size: 11.5px;
+    line-height: 1.85;
+    padding: 16px 20px;
+    color: var(--text2);
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre;
+  }
+  .scene-list::-webkit-scrollbar { width: 6px; }
+  .scene-list::-webkit-scrollbar-track { background: transparent; }
+  .scene-list::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+  .scene-footer {
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    display: flex; gap: 8px; justify-content: flex-end;
+  }
+
+  /* ── Buttons ── */
+  button.action {
+    font-family: 'Pretendard', sans-serif;
+    font-size: 12px; font-weight: 500;
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border2);
+    background: var(--bg3);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all .15s;
+  }
+  button.action:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+
+  /* ── Matrix zero cells ── */
+  td.zero { color: var(--text3); }
+
+  /* ── Year range info ── */
+  .file-info { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); }
+
+  /* ── Empty ── */
+  .empty { padding: 40px; text-align: center; color: var(--text3); font-size: 13px; }
+
+  /* ── Scrollbar global ── */
+  ::-webkit-scrollbar { height: 6px; width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>
+  </div>
+  <h1>KOMPSAT Scene 분석기 <span>KML / KMZ</span></h1>
+  <div class="header-right">PRODUCT ID → 위성 × 연도 집계</div>
+</header>
+
+<div class="container">
+
+  <div id="drop-zone" onclick="document.getElementById('fi').click()"
+       ondragover="dz(event,'o')" ondragleave="dz(event,'l')" ondrop="dz(event,'d')">
+    <input type="file" id="fi" accept=".kml,.kmz" onchange="handleFile(this.files[0])">
+    <div class="dz-icon">
+      <svg viewBox="0 0 24 24"><path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12M8 8l4-4 4 4"/></svg>
+    </div>
+    <div class="dz-title">KML / KMZ 파일을 드래그하거나 클릭해서 업로드</div>
+    <div class="dz-sub"><em>.kml</em> 및 <em>.kmz</em> 지원 · PRODUCT ID 자동 인식</div>
+  </div>
+
+  <div id="msg-area"></div>
+
+  <div id="results" style="display:none">
+
+    <div class="summary-grid">
+      <div class="metric">
+        <div class="metric-label">총 Scene 수</div>
+        <div class="metric-value" id="m-total">—</div>
+        <div class="metric-sub" id="m-fname"></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">위성 종류</div>
+        <div class="metric-value" id="m-sats">—</div>
+        <div class="metric-sub" id="m-sat-list"></div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">촬영 연도 범위</div>
+        <div class="metric-value" id="m-years">—</div>
+        <div class="metric-sub" id="m-year-sub"></div>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button class="tab active" onclick="setTab('matrix')">위성 × 연도 교차표</button>
+      <button class="tab" onclick="setTab('sat')">위성별 합계</button>
+      <button class="tab" onclick="setTab('year')">연도별 합계</button>
+      <button class="tab" onclick="setTab('month')">월별 합계</button>
+      <button class="tab" onclick="setTab('scenes')">전체 목록</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-inner" id="tab-content"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const SAT_NAMES = {
+  'K2':'KOMPSAT-2','K3':'KOMPSAT-3','K3A':'KOMPSAT-3A',
+  'K5':'KOMPSAT-5 (SAR)','K6':'KOMPSAT-6','KO':'KOMPSAT (기타)'
+};
+let D = { scenes:[], bySat:{}, byYear:{}, byMonth:{}, matrix:{} };
+let curTab = 'matrix';
+
+/* ── Drag & Drop ── */
+function dz(e, t) {
+  e.preventDefault(); e.stopPropagation();
+  const z = document.getElementById('drop-zone');
+  if (t === 'o') z.classList.add('over');
+  else if (t === 'l') z.classList.remove('over');
+  else { z.classList.remove('over'); handleFile(e.dataTransfer.files[0]); }
+}
+
+/* ── File handler ── */
+async function handleFile(file) {
+  if (!file) return;
+  clearMsg();
+  const ext = file.name.split('.').pop().toLowerCase();
+  try {
+    let xml;
+    if (ext === 'kmz') {
+      const zip = await JSZip.loadAsync(file);
+      const kf = Object.values(zip.files).find(f => f.name.toLowerCase().endsWith('.kml'));
+      if (!kf) throw new Error('KMZ 내부에 KML 파일이 없습니다.');
+      xml = await kf.async('string');
+    } else if (ext === 'kml') {
+      xml = await file.text();
+    } else {
+      throw new Error('.kml 또는 .kmz 파일만 지원합니다.');
+    }
+    parseKml(xml, file.name);
+  } catch(e) { showErr(e.message); }
+}
+
+/* ── KML Parser ── */
+function parseKml(xml, fname) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const ids = new Set();
+
+  // 1) SimpleData name="PRODUCT ID"
+  doc.querySelectorAll('SimpleData').forEach(el => {
+    const n = (el.getAttribute('name') || '').trim();
+    if (/^PRODUCT[\s_]?ID$/i.test(n)) {
+      const v = (el.textContent || '').trim();
+      if (v) ids.add(v);
+    }
+  });
+
+  // 2) Data name="PRODUCT ID" > value
+  doc.querySelectorAll('Data').forEach(el => {
+    const n = (el.getAttribute('name') || '').trim();
+    if (/^PRODUCT[\s_]?ID$/i.test(n)) {
+      const vEl = el.querySelector('value');
+      const v = ((vEl ? vEl.textContent : el.textContent) || '').trim();
+      if (v) ids.add(v);
+    }
+  });
+
+  // 3) description 내부 패턴
+  doc.querySelectorAll('description').forEach(el => {
+    const raw = el.textContent || '';
+    const re = /PRODUCT[\s_]?ID[\s\S]{0,30}?(K[0-9A-Z]+_\d{14}_\d+_\d+_[A-Z0-9]+)/gi;
+    let m;
+    while ((m = re.exec(raw)) !== null) ids.add(m[1].trim());
+  });
+
+  // 4) 전체 XML에서 패턴 직접 추출
+  const re2 = /\b(K[0-9A-Z]{1,3}_\d{14}_\d{3,6}_\d{6,10}_[A-Z0-9]+)\b/g;
+  let m;
+  while ((m = re2.exec(xml)) !== null) ids.add(m[1].trim());
+
+  if (ids.size === 0) {
+    showErr('PRODUCT ID를 찾을 수 없습니다. KML 파일 구조를 확인해 주세요.\n예: K3_20260329121954_73981_02240993_L0F');
+    return;
+  }
+  buildData([...ids], fname);
+}
+
+/* ── Parse single PRODUCT ID ── */
+// K3_20260329121954_73981_02240993_L0F
+// parts: [sat, datetime, orbit, kgrs, level]
+// kgrs 02240993 → pass=0224, row=0993
+function parseId(id) {
+  const parts = id.split('_');
+  if (parts.length < 4) return null;
+  const sat = parts[0];
+  const dt = parts[1];
+  if (!dt || dt.length < 8) return null;
+  const year  = dt.slice(0, 4);
+  const month = dt.slice(4, 6);
+  const day   = dt.slice(6, 8);
+  const hh    = dt.slice(8, 10)  || '';
+  const mi    = dt.slice(10, 12) || '';
+  const ss    = dt.slice(12, 14) || '';
+  const orbit = parts[2] || '';
+  const kgrsRaw = parts[3] || '';
+  // KGRS: 앞 4자리 = Pass, 뒤 4자리 = Row
+  const pass = kgrsRaw.length >= 8 ? kgrsRaw.slice(0, 4) : kgrsRaw.slice(0, Math.floor(kgrsRaw.length/2));
+  const row  = kgrsRaw.length >= 8 ? kgrsRaw.slice(4, 8) : kgrsRaw.slice(Math.floor(kgrsRaw.length/2));
+  // parts[4] (L0F) 는 집계에서 제외
+  const yr = parseInt(year);
+  if (yr < 1990 || yr > 2100) return null;
+  return { id, sat, year, month, day, time: `${hh}:${mi}:${ss}`, orbit, kgrsRaw, pass, row };
+}
+
+/* ── Build aggregation data ── */
+function buildData(ids, fname) {
+  const scenes = [], bySat = {}, byYear = {}, byMonth = {}, matrix = {};
+  const byPass = {}, byRow = {}, byKgrs = {};
+  ids.forEach(id => {
+    const p = parseId(id);
+    if (!p) return;
+    scenes.push(p);
+    bySat[p.sat]   = (bySat[p.sat]   || 0) + 1;
+    byYear[p.year] = (byYear[p.year] || 0) + 1;
+    const ym = `${p.year}-${p.month}`;
+    byMonth[ym]    = (byMonth[ym]    || 0) + 1;
+    if (!matrix[p.sat]) matrix[p.sat] = {};
+    matrix[p.sat][p.year] = (matrix[p.sat][p.year] || 0) + 1;
+    // KGRS
+    if (p.pass) byPass[p.pass] = (byPass[p.pass] || 0) + 1;
+    if (p.row)  byRow[p.row]   = (byRow[p.row]   || 0) + 1;
+    const kg = p.kgrsRaw || '';
+    if (kg) byKgrs[kg] = (byKgrs[kg] || 0) + 1;
+  });
+  D = { scenes, bySat, byYear, byMonth, matrix, byPass, byRow, byKgrs };
+
+  const total = scenes.length;
+  const years = Object.keys(byYear).sort();
+  const sats  = Object.keys(bySat).sort();
+  const kgrsCount = Object.keys(byKgrs).length;
+  const passCount = Object.keys(byPass).length;
+
+  document.getElementById('m-total').textContent = total.toLocaleString();
+  document.getElementById('m-fname').textContent = fname;
+  document.getElementById('m-sats').textContent  = sats.length + '종';
+  document.getElementById('m-sat-list').textContent = sats.map(s => SAT_NAMES[s] || s).join(', ');
+  document.getElementById('m-years').textContent =
+    years.length > 1 ? `${years[0]} – ${years[years.length-1]}` : years[0] || '—';
+  document.getElementById('m-year-sub').textContent =
+    years.length > 1 ? `${years.length}개 연도` : '';
+  document.getElementById('results').style.display = 'block';
+
+  const skipped = ids.length - total;
+  let info = `총 ${total.toLocaleString()}장 분석 완료 · ${fname}`;
+  if (skipped > 0) info += ` · 파싱 실패 ${skipped}건 제외`;
+  showOk(info);
+  renderTab(curTab);
+}
+
+/* ── Tab switching ── */
+function setTab(t) {
+  curTab = t;
+  document.querySelectorAll('.tab').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick').includes(`'${t}'`));
+  });
+  renderTab(t);
+}
+function renderTab(t) {
+  const el = document.getElementById('tab-content');
+  if      (t === 'matrix') el.innerHTML = renderMatrix();
+  else if (t === 'sat')    el.innerHTML = renderSat();
+  else if (t === 'year')   el.innerHTML = renderYear();
+  else if (t === 'month')  el.innerHTML = renderMonth();
+  else                     el.innerHTML = renderScenes();
+}
+
+/* ── Render: matrix ── */
+function renderMatrix() {
+  const sats  = Object.keys(D.bySat).sort();
+  const years = Object.keys(D.byYear).sort();
+  if (!sats.length) return empty();
+  let h = `<table><thead><tr><th>위성</th>`;
+  years.forEach(y => h += `<th class="num">${y}</th>`);
+  h += `<th class="num" style="border-left:1px solid var(--border2);color:var(--accent)">합계</th></tr></thead><tbody>`;
+  sats.forEach(s => {
+    h += `<tr><td><span class="sat-badge">${s}</span>${esc(SAT_NAMES[s] || '') }</td>`;
+    years.forEach(y => {
+      const v = (D.matrix[s] && D.matrix[s][y]) || 0;
+      h += v ? `<td class="num">${v.toLocaleString()}</td>` : `<td class="num zero">—</td>`;
+    });
+    h += `<td class="num" style="border-left:1px solid var(--border2);font-weight:600;color:var(--accent)">${D.bySat[s].toLocaleString()}</td></tr>`;
+  });
+  h += `<tr class="total-row"><td>연도 합계</td>`;
+  years.forEach(y => h += `<td class="num">${(D.byYear[y]||0).toLocaleString()}</td>`);
+  h += `<td class="num" style="border-left:1px solid var(--border2)">${D.scenes.length.toLocaleString()}</td></tr>`;
+  h += `</tbody></table>`;
+  return h;
+}
+
+/* ── Render: by satellite ── */
+function renderSat() {
+  const rows = Object.entries(D.bySat).sort((a,b) => b[1]-a[1]);
+  const max = rows[0] ? rows[0][1] : 1;
+  const total = D.scenes.length;
+  let h = `<table><thead><tr><th>위성 코드</th><th>위성명</th><th class="bar-cell"></th><th class="num">장수</th><th class="num">비율</th></tr></thead><tbody>`;
+  rows.forEach(([s, n]) => {
+    const pct = ((n/total)*100).toFixed(1);
+    const w   = Math.round((n/max)*100);
+    h += `<tr>
+      <td><span class="sat-badge">${s}</span></td>
+      <td style="color:var(--text2)">${esc(SAT_NAMES[s]||s)}</td>
+      <td class="bar-cell"><div class="bar-wrap"><div class="bar-fill" style="width:${w}%"></div></div></td>
+      <td class="num">${n.toLocaleString()}</td>
+      <td class="num" style="color:var(--text3)">${pct}%</td>
+    </tr>`;
+  });
+  h += `<tr class="total-row"><td colspan="3">합계</td><td class="num">${total.toLocaleString()}</td><td class="num">100%</td></tr>`;
+  h += `</tbody></table>`;
+  return h;
+}
+
+/* ── Render: by year ── */
+function renderYear() {
+  const rows = Object.entries(D.byYear).sort((a,b) => a[0].localeCompare(b[0]));
+  const max   = rows.reduce((m,e) => Math.max(m,e[1]), 1);
+  const total = D.scenes.length;
+  let h = `<table><thead><tr><th>촬영 연도</th><th class="bar-cell"></th><th class="num">장수</th><th class="num">비율</th></tr></thead><tbody>`;
+  rows.forEach(([y, n]) => {
+    const pct = ((n/total)*100).toFixed(1);
+    const w   = Math.round((n/max)*100);
+    h += `<tr>
+      <td>${y}년</td>
+      <td class="bar-cell"><div class="bar-wrap"><div class="bar-fill" style="width:${w}%"></div></div></td>
+      <td class="num">${n.toLocaleString()}</td>
+      <td class="num" style="color:var(--text3)">${pct}%</td>
+    </tr>`;
+  });
+  h += `<tr class="total-row"><td>합계</td><td></td><td class="num">${total.toLocaleString()}</td><td class="num">100%</td></tr>`;
+  h += `</tbody></table>`;
+  return h;
+}
+
+/* ── Render: by month ── */
+function renderMonth() {
+  const rows = Object.entries(D.byMonth).sort((a,b) => a[0].localeCompare(b[0]));
+  const max   = rows.reduce((m,e) => Math.max(m,e[1]), 1);
+  const total = D.scenes.length;
+  const MO = ['','1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  let h = `<table><thead><tr><th>연월</th><th class="bar-cell"></th><th class="num">장수</th><th class="num">비율</th></tr></thead><tbody>`;
+  rows.forEach(([ym, n]) => {
+    const [yr, mo] = ym.split('-');
+    const pct = ((n/total)*100).toFixed(1);
+    const w   = Math.round((n/max)*100);
+    h += `<tr>
+      <td>${yr}년 ${MO[parseInt(mo)] || mo+'월'}</td>
+      <td class="bar-cell"><div class="bar-wrap"><div class="bar-fill" style="width:${w}%"></div></div></td>
+      <td class="num">${n.toLocaleString()}</td>
+      <td class="num" style="color:var(--text3)">${pct}%</td>
+    </tr>`;
+  });
+  h += `<tr class="total-row"><td>합계</td><td></td><td class="num">${total.toLocaleString()}</td><td class="num">100%</td></tr>`;
+  h += `</tbody></table>`;
+  return h;
+}
+
+/* ── Render: full list ── */
+function renderScenes() {
+  const header = 'PRODUCT ID                                        위성   연도  월  일    촬영시각(UTC)  궤도번호  Pass  Row';
+  const sep    = '─'.repeat(110);
+  const lines  = D.scenes.map(s => {
+    const id = s.id.padEnd(50);
+    return `${id}  ${s.sat.padEnd(5)}  ${s.year}  ${s.month}  ${s.day}  ${s.time}  ${s.orbit.padStart(8)}  ${s.pass}  ${s.row}`;
+  });
+  const txt = [header, sep, ...lines].join('\n');
+  return `<div class="scene-list">${esc(txt)}</div>
+    <div class="scene-footer">
+      <button class="action" onclick="copyIds()">PRODUCT ID만 복사</button>
+      <button class="action" onclick="copyTsv()">전체 TSV 복사 (Excel 붙여넣기용)</button>
+    </div>`;
+}
+
+/* ── Copy helpers ── */
+function copyIds() {
+  navigator.clipboard.writeText(D.scenes.map(s => s.id).join('\n')).catch(()=>{});
+}
+function copyTsv() {
+  const rows = D.scenes.map(s =>
+    [s.id, s.sat, SAT_NAMES[s.sat]||s.sat, s.year, s.month, s.day, s.time, s.orbit, s.kgrsRaw, s.pass, s.row].join('\t')
+  );
+  const tsv = ['PRODUCT ID\t위성코드\t위성명\t연도\t월\t일\t촬영시각(UTC)\t궤도번호\tKGRS\tPass\tRow', ...rows].join('\n');
+  navigator.clipboard.writeText(tsv).catch(()=>{});
+}
+
+/* ── Helpers ── */
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function empty() { return '<div class="empty">데이터 없음</div>'; }
+function showOk(msg) {
+  document.getElementById('msg-area').innerHTML =
+    `<div class="msg msg-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>${esc(msg)}</div>`;
+}
+function showErr(msg) {
+  document.getElementById('msg-area').innerHTML =
+    `<div class="msg msg-err"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>${esc(msg)}</div>`;
+}
+function clearMsg() {
+  document.getElementById('msg-area').innerHTML = '';
+  document.getElementById('results').style.display = 'none';
+}
+</script>
+</body>
+</html>
